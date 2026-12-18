@@ -4,6 +4,13 @@ All notable changes to QuotePilot will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 4 - Customer Management & Wholesale Terms
+- Added SQL migration `0006_customer_management.sql` with `customers`, `customer_activity`, `business_customer_counters`, atomic `next_customer_code` sequence generator, constraints, indexes, RLS policies, and explicit table/function grants
+- Added customer domain types (`CustomerRecord`, `CustomerActivityRecord`, `PaymentTerms`)
+- Implemented Indian mobile, email, GSTIN syntax, PAN syntax, PIN code, discount, and payment terms validation and normalization in `src/lib/customers/validation.ts`
+- Implemented business-scoped customer service layer (`src/lib/customers/service.ts`) with CRUD, status updates, safe deletion, search, filters, pagination, and activity logging
+- Built Customers dashboard UI (`CustomersClient.tsx`, `CustomerFormModal.tsx`, `CustomerDetailModal.tsx`) with individual/business conditional fields, billing/shipping address handling, and empty quotation/order history placeholders
+
 ### Phase 3 - Multi-Industry Product Catalogue & Variants
 - Added SQL migration `0005_product_catalogue.sql` with `products`, `product_variants`, `product_pricing_tiers`, `product-images` storage bucket, indexes, strict RLS policies, and explicit table grants
 - Enforced Fashion category constraints (`Kurtis`, `Shirts`, `Shoes` only) at both UI and database levels
