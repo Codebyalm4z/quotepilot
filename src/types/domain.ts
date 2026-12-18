@@ -8,6 +8,8 @@ export type IndustryType =
 export type FashionCategory = "Kurtis" | "Shirts" | "Shoes";
 export type IndustrialCategory = "Steel" | "Pipes" | "Valves" | "Fittings";
 
+export type ProductStatus = "active" | "inactive";
+
 export type QuotationStatus =
   | "Draft"
   | "Pending Approval"
@@ -39,3 +41,74 @@ export const INDUSTRY_LABELS: Record<IndustryType, string> = {
   electronics: "Electronics Wholesale",
   general: "General Wholesale",
 };
+
+export const PRODUCT_UNITS = [
+  "piece",
+  "pair",
+  "set",
+  "box",
+  "meter",
+  "kg",
+  "ton",
+  "roll",
+  "unit",
+] as const;
+
+export interface ProductImageItem {
+  url: string;
+  path: string;
+  name: string;
+}
+
+export interface ProductVariantRecord {
+  id: string;
+  business_id: string;
+  product_id: string;
+  sku: string;
+  variant_name: string;
+  size: string | null;
+  colour: string | null;
+  design: string | null;
+  attributes: Record<string, string>;
+  wholesale_price: number;
+  stock_quantity: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductPricingTierRecord {
+  id: string;
+  business_id: string;
+  product_id: string;
+  variant_id: string | null;
+  min_qty: number;
+  max_qty: number | null;
+  unit_price: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductRecord {
+  id: string;
+  business_id: string;
+  name: string;
+  sku: string;
+  industry: IndustryType;
+  category: string;
+  brand: string | null;
+  description: string | null;
+  unit: string;
+  moq: number;
+  base_wholesale_price: number;
+  stock_quantity: number;
+  gst_rate: number;
+  hsn_code: string | null;
+  attributes: Record<string, string>;
+  images: ProductImageItem[];
+  status: ProductStatus;
+  created_at: string;
+  updated_at: string;
+  variants?: ProductVariantRecord[];
+  pricing_tiers?: ProductPricingTierRecord[];
+}
