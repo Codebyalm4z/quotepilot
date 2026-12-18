@@ -1,19 +1,43 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/ToastProvider";
 
 export default function ForgotPasswordPage() {
   const { toast } = useToast();
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast({
-      title: "Password recovery pending",
-      description: "Supabase Auth password reset will be wired in Phase 2.",
-      variant: "info",
-    });
+    setLoading(true);
+    try {
+      const supabase = createClient();
+      const redirectTo = `${window.location.origin}/auth/callback?next=/reset-password`;
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        email.trim(),
+        { redirectTo }
+      );
+
+      if (error) {
+        toast({
+          title: "Reset request failed",
+          description: error.message,
+          variant: "error",
+        });
+        return;
+      }
+
+      toast({
+        title: "Recovery link sent",
+        description: "Check your email inbox to reset your password.",
+        variant: "success",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -47,6 +71,8 @@ export default function ForgotPasswordPage() {
               id="email"
               type="email"
               required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               placeholder="you@company.in"
               className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
@@ -54,9 +80,10 @@ export default function ForgotPasswordPage() {
 
           <button
             type="submit"
-            className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 transition-colors"
+            disabled={loading}
+            className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
           >
-            Send reset link
+            {loading ? "Sending link..." : "Send reset link"}
           </button>
         </form>
 

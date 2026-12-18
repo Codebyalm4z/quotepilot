@@ -40,8 +40,15 @@ QuotePilot is a multi-tenant B2B SaaS platform built for Indian wholesalers acro
    ```bash
    cp .env.example .env.local
    ```
-4. Run the development server:
+4. Apply the SQL migrations in `supabase/migrations/` in order inside your Supabase SQL Editor:
+   - `supabase/migrations/0001_initial_multi_tenant_schema.sql`
+   - `supabase/migrations/0002_rls_and_onboarding.sql`
+   - `supabase/migrations/0003_storage_buckets.sql`
+5. In your Supabase Dashboard under **Authentication -> URL Configuration**, add:
+   - Site URL: `http://localhost:3000`
+   - Redirect URL: `http://localhost:3000/auth/callback`
+6. Run the development server:
    ```bash
    npm run dev
    ```
-5. Open `http://localhost:3000` in your browser.
+7. Open `http://localhost:3000` in your browser.

@@ -2,24 +2,48 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Menu, X, Building2, Plus, LogOut } from "lucide-react";
 import { SidebarNav } from "./SidebarNav";
 import { useToast } from "@/components/ui/ToastProvider";
+import { createClient } from "@/lib/supabase/client";
 
 interface AppShellProps {
   children: React.ReactNode;
+  businessName: string;
+  industryLabel: string;
+  userEmail: string | null;
 }
 
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({
+  children,
+  businessName,
+  industryLabel,
+  userEmail,
+}: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const router = useRouter();
   const { toast } = useToast();
 
-  const handleSignOutPreview = () => {
-    toast({
-      title: "Authentication pending",
-      description: "Supabase authentication will be connected in Phase 2.",
-      variant: "info",
-    });
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        toast({
+          title: "Sign out failed",
+          description: error.message,
+          variant: "error",
+        });
+        return;
+      }
+      router.push("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   return (
@@ -45,20 +69,26 @@ export function AppShell({ children }: AppShellProps) {
             <Building2 className="h-4 w-4 shrink-0 text-indigo-400" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-slate-200">
-                Workspace Setup
+                {businessName}
               </p>
               <p className="truncate text-[11px] text-slate-400">
-                Connect business in Phase 2
+                {industryLabel}
               </p>
             </div>
           </div>
+          {userEmail && (
+            <p className="mt-2 truncate px-1 text-[11px] text-slate-500">
+              {userEmail}
+            </p>
+          )}
           <button
             type="button"
-            onClick={handleSignOutPreview}
-            className="mt-2.5 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-400 hover:bg-slate-900 hover:text-slate-200 transition-colors"
+            disabled={signingOut}
+            onClick={handleSignOut}
+            className="mt-2 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-400 hover:bg-slate-900 hover:text-slate-200 disabled:opacity-60 transition-colors"
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span>Sign out</span>
+            <span>{signingOut ? "Signing out..." : "Sign out"}</span>
           </button>
         </div>
       </aside>
@@ -90,6 +120,17 @@ export function AppShell({ children }: AppShellProps) {
               </button>
             </div>
             <SidebarNav onNavigate={() => setMobileOpen(false)} />
+            <div className="border-t border-slate-800 p-4">
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={handleSignOut}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>{signingOut ? "Signing out..." : "Sign out"}</span>
+              </button>
+            </div>
           </aside>
         </div>
       )}
@@ -108,7 +149,7 @@ export function AppShell({ children }: AppShellProps) {
             </button>
             <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500">
               <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-              <span>Indian Wholesale Operations</span>
+              <span>{businessName}</span>
             </div>
           </div>
 
