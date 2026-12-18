@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# QuotePilot
 
-## Getting Started
+AI-powered quotation and order management SaaS for Indian wholesale businesses.
 
-First, run the development server:
+## Overview
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+QuotePilot is a multi-tenant B2B SaaS platform built for Indian wholesalers across Fashion (Kurtis, Shirts, Shoes), Industrial (Steel, Pipes, Valves, Fittings), Textile, Electronics, and General wholesale industries.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tech Stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Framework:** Next.js (App Router) + TypeScript
+- **Styling:** Tailwind CSS
+- **Database & Auth:** Supabase PostgreSQL, Supabase Auth, Supabase Storage
+- **AI:** Google Gemini API (server-side enquiry extraction & catalogue matching)
+- **PDF Generation:** jsPDF
+- **Deployment:** Vercel-compatible
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Core Modules
 
-## Learn More
+1. Authentication & Business Onboarding (Multi-tenant with RLS)
+2. Product Catalogue, Variants & Industry-Specific Attributes
+3. Customer Management & Wholesale Pricing Tiers
+4. Quotation Builder, GST Calculations & PDF Export
+5. Order Management
+6. AI Enquiry Processing (Human-in-the-loop approval)
+7. Dashboard & Business Settings
 
-To learn more about Next.js, take a look at the following resources:
+## Local Setup
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/Codebyalm4z/quotepilot.git
+   cd quotepilot
+   ```
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Copy `.env.example` to `.env.local` and fill in your Supabase and Gemini credentials:
+   ```bash
+   cp .env.example .env.local
+   ```
+4. Run the development server:
+   ```bash
+   npm run dev
+   ```
+5. Open `http://localhost:3000` in your browser.
