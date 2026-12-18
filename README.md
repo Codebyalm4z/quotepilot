@@ -47,6 +47,9 @@ QuotePilot is a multi-tenant B2B SaaS platform built for Indian wholesalers acro
    - `supabase/migrations/0004_table_grants.sql`
    - `supabase/migrations/0005_product_catalogue.sql`
    - `supabase/migrations/0006_customer_management.sql`
+   - `supabase/migrations/0007_quotation_management.sql`
+   - `supabase/migrations/0008_quotation_tenant_integrity.sql`
+   - `supabase/migrations/0009_fix_product_delete_with_variant_snapshot.sql`
 5. In your Supabase Dashboard under **Authentication -> URL Configuration**, add:
    - Site URL: `http://localhost:3000`
    - Redirect URL: `http://localhost:3000/auth/callback`

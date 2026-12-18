@@ -73,6 +73,127 @@ export interface CustomerActivityRecord {
   created_at: string;
 }
 
+export type QuotationDbStatus =
+  | "draft"
+  | "sent"
+  | "accepted"
+  | "rejected"
+  | "expired";
+
+export type TaxMode = "cgst_sgst" | "igst";
+
+export const QUOTATION_STATUS_LABELS: Record<QuotationDbStatus, string> = {
+  draft: "Draft",
+  sent: "Sent",
+  accepted: "Accepted",
+  rejected: "Rejected",
+  expired: "Expired",
+};
+
+export interface CustomerSnapshot {
+  id: string;
+  customer_code: string;
+  customer_type: CustomerType;
+  display_name: string;
+  company_name: string | null;
+  contact_person: string | null;
+  phone: string;
+  email: string | null;
+  gstin: string | null;
+  billing_address: string;
+  shipping_address: string;
+  billing_state: string | null;
+  shipping_state: string | null;
+  customer_discount_percentage: number;
+  payment_terms_label: string;
+}
+
+export interface BusinessSnapshot {
+  id: string;
+  name: string;
+  gstin: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string;
+  state: string | null;
+  logo_url: string | null;
+  bank_name: string | null;
+  bank_account_number: string | null;
+  bank_ifsc: string | null;
+}
+
+export interface QuotationItemRecord {
+  id: string;
+  business_id: string;
+  quotation_id: string;
+  product_id: string | null;
+  variant_id: string | null;
+  product_name_snapshot: string;
+  sku_snapshot: string;
+  variant_description_snapshot: string | null;
+  unit_snapshot: string;
+  quantity: number;
+  unit_price: number;
+  original_unit_price: number;
+  is_price_overridden: boolean;
+  item_discount_percentage: number;
+  item_discount_amount: number;
+  taxable_amount: number;
+  gst_rate: number;
+  cgst_amount: number;
+  sgst_amount: number;
+  igst_amount: number;
+  total_amount: number;
+  specifications_snapshot: Record<string, string>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface QuotationStatusHistoryRecord {
+  id: string;
+  business_id: string;
+  quotation_id: string;
+  from_status: string | null;
+  to_status: QuotationDbStatus;
+  note: string | null;
+  changed_by: string | null;
+  created_at: string;
+}
+
+export interface QuotationRecord {
+  id: string;
+  business_id: string;
+  customer_id: string;
+  quotation_number: string;
+  quotation_date: string;
+  valid_until: string;
+  status: QuotationDbStatus;
+  tax_mode: TaxMode;
+  customer_snapshot: CustomerSnapshot;
+  business_snapshot: BusinessSnapshot;
+  subtotal: number;
+  item_discount_total: number;
+  customer_discount_percentage: number;
+  customer_discount_amount: number;
+  additional_discount: number;
+  taxable_amount: number;
+  cgst_amount: number;
+  sgst_amount: number;
+  igst_amount: number;
+  total_tax: number;
+  shipping_charges: number;
+  adjustment_amount: number;
+  grand_total: number;
+  notes: string | null;
+  terms_and_conditions: string | null;
+  payment_terms_snapshot: string | null;
+  place_of_supply: string | null;
+  created_at: string;
+  updated_at: string;
+  items?: QuotationItemRecord[];
+  status_history?: QuotationStatusHistoryRecord[];
+}
+
 export type QuotationStatus =
   | "Draft"
   | "Pending Approval"

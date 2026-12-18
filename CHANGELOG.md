@@ -4,6 +4,13 @@ All notable changes to QuotePilot will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 5 - Quotation Builder & Professional PDF Generation
+- Added SQL migration `0007_quotation_management.sql` with `quotations`, `quotation_items`, `quotation_status_history`, `business_quotation_counters`, atomic `QP-YYYY-XXXX` numbering trigger/RPC, strict RLS policies, and explicit table/function grants
+- Implemented decimal-safe paise rounding, quantity-based pricing integration, item/customer/additional discount calculation (preventing double-discounting), and configurable intra-state (CGST + SGST) vs inter-state (IGST) GST calculations in `src/lib/quotations/calculations.ts`
+- Built server-side quotation service layer (`src/lib/quotations/service.ts`) and authenticated API routes (`/api/quotations`, `/api/quotations/[id]`) with server-side total recalculation and immutable customer/business/item snapshots
+- Implemented multi-page B2B PDF generation (`src/lib/quotations/pdf.ts`) via `jsPDF` + `jspdf-autotable` using saved quotation snapshots
+- Built 4-step Quotation Builder modal, Quotation Preview, Quotations Management dashboard (search, status/date filters, pagination), Quotation Detail modal (status transitions, duplicate, delete draft, PDF export), and live Dashboard quotation metrics
+
 ### Phase 4 - Customer Management & Wholesale Terms
 - Added SQL migration `0006_customer_management.sql` with `customers`, `customer_activity`, `business_customer_counters`, atomic `next_customer_code` sequence generator, constraints, indexes, RLS policies, and explicit table/function grants
 - Added customer domain types (`CustomerRecord`, `CustomerActivityRecord`, `PaymentTerms`)
