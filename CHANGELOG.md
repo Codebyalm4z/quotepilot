@@ -5,7 +5,7 @@ All notable changes to QuotePilot will be documented in this file.
 ## [Unreleased]
 
 ### Phase 2 - Supabase, Authentication & Multi-Tenant Architecture
-- Added versioned SQL migrations (`0001_initial_multi_tenant_schema.sql`, `0002_rls_and_onboarding.sql`, `0003_storage_buckets.sql`)
+- Added versioned SQL migrations (`0001_initial_multi_tenant_schema.sql`, `0002_rls_and_onboarding.sql`, `0003_storage_buckets.sql`, `0004_table_grants.sql`)
 - Designed multi-tenant tables (`profiles`, `businesses`, `business_memberships`, `business_settings`) with strict Row Level Security
 - Added atomic `create_business_workspace` PostgreSQL RPC for onboarding
 - Implemented Supabase browser, server, and server-only admin client helpers
