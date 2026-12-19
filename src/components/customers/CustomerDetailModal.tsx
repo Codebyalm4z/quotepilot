@@ -1,11 +1,19 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { X, Edit2, Trash2, FileText, ShoppingCart, Clock } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { CustomerActivityRecord, CustomerRecord } from "@/types/domain";
+import {
+  CustomerActivityRecord,
+  CustomerRecord,
+  ORDER_STATUS_LABELS,
+  OrderRecord,
+} from "@/types/domain";
 import { getCustomerActivity } from "@/lib/customers/service";
+import { getOrdersByCustomerId } from "@/lib/orders/service";
+import { formatInr } from "@/lib/orders/calculations";
 import {
   formatPaymentTerms,
   getCustomerDisplayName,
@@ -32,15 +40,20 @@ export function CustomerDetailModal({
   onDelete,
 }: CustomerDetailModalProps) {
   const [activity, setActivity] = useState<CustomerActivityRecord[]>([]);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loadingActivity, setLoadingActivity] = useState(true);
 
   useEffect(() => {
     let active = true;
     Promise.resolve().then(async () => {
       const supabase = createClient();
-      const res = await getCustomerActivity(supabase, businessId, customer.id);
+      const [actRes, ordRes] = await Promise.all([
+        getCustomerActivity(supabase, businessId, customer.id),
+        getOrdersByCustomerId(supabase, businessId, customer.id),
+      ]);
       if (active) {
-        setActivity(res.data ?? []);
+        setActivity(actRes.data ?? []);
+        setOrders(ordRes.data ?? []);
         setLoadingActivity(false);
       }
     });
@@ -199,14 +212,55 @@ export function CustomerDetailModal({
                 No quotations created for this customer yet. Available in Phase 5.
               </p>
             </div>
-            <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center">
-              <ShoppingCart className="mx-auto h-5 w-5 text-slate-400" />
-              <h3 className="mt-2 text-xs font-semibold text-slate-800">
-                Order History
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                No orders recorded for this customer yet. Available in Phase 6.
-              </p>
+            <div className="rounded-xl border border-slate-200 p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <ShoppingCart className="h-4 w-4 text-slate-500" />
+                  <h3 className="text-xs font-semibold text-slate-800">
+                    Order History ({orders.length})
+                  </h3>
+                </div>
+                <Link
+                  href="/orders"
+                  className="text-[11px] font-medium text-indigo-600 hover:text-indigo-700"
+                >
+                  Open Orders
+                </Link>
+              </div>
+              {orders.length === 0 ? (
+                <p className="mt-2 text-xs text-slate-500">
+                  No orders recorded for this customer yet.
+                </p>
+              ) : (
+                <ul className="mt-2 space-y-1.5">
+                  {orders.slice(0, 5).map((ord) => (
+                    <li
+                      key={ord.id}
+                      className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-xs"
+                    >
+                      <div>
+                        <span className="font-mono font-medium text-slate-900">
+                          {ord.order_number}
+                        </span>
+                        <span className="block text-[11px] text-slate-500">
+                          {ord.order_date}
+                          {ord.expected_delivery_date
+                            ? ` • Delivers ${ord.expected_delivery_date}`
+                            : ""}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-semibold text-slate-900">
+                          {formatInr(ord.grand_total)}
+                        </span>
+                        <div className="mt-0.5">
+                          <StatusBadge status={ORDER_STATUS_LABELS[ord.status]} />
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
 

@@ -194,6 +194,107 @@ export interface QuotationRecord {
   status_history?: QuotationStatusHistoryRecord[];
 }
 
+export type OrderDbStatus =
+  | "pending"
+  | "confirmed"
+  | "processing"
+  | "dispatched"
+  | "delivered"
+  | "cancelled";
+
+export type OrderPriority = "normal" | "high" | "urgent";
+
+export const ORDER_STATUS_LABELS: Record<OrderDbStatus, string> = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  processing: "Processing",
+  dispatched: "Dispatched",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+export const ORDER_PRIORITY_LABELS: Record<OrderPriority, string> = {
+  normal: "Normal",
+  high: "High",
+  urgent: "Urgent",
+};
+
+export interface OrderItemRecord {
+  id: string;
+  business_id: string;
+  order_id: string;
+  product_id: string | null;
+  variant_id: string | null;
+  product_name_snapshot: string;
+  product_sku_snapshot: string;
+  variant_snapshot: string | null;
+  unit_snapshot: string;
+  specifications_snapshot: Record<string, string>;
+  quantity: number;
+  original_unit_price: number;
+  unit_price: number;
+  is_price_overridden: boolean;
+  item_discount_percent: number;
+  item_discount_amount: number;
+  gst_rate: number;
+  taxable_amount: number;
+  cgst_amount: number;
+  sgst_amount: number;
+  igst_amount: number;
+  line_total: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrderStatusHistoryRecord {
+  id: string;
+  business_id: string;
+  order_id: string;
+  from_status: string | null;
+  to_status: OrderDbStatus;
+  note: string | null;
+  changed_by: string | null;
+  created_at: string;
+}
+
+export interface OrderRecord {
+  id: string;
+  business_id: string;
+  customer_id: string;
+  quotation_id: string | null;
+  order_number: string;
+  order_date: string;
+  expected_delivery_date: string | null;
+  actual_delivery_date: string | null;
+  status: OrderDbStatus;
+  priority: OrderPriority;
+  customer_snapshot: CustomerSnapshot;
+  business_snapshot: BusinessSnapshot;
+  subtotal: number;
+  item_discount_total: number;
+  customer_discount_percentage: number;
+  customer_discount_total: number;
+  additional_discount_total: number;
+  shipping_charges: number;
+  adjustment_amount: number;
+  taxable_amount: number;
+  cgst_total: number;
+  sgst_total: number;
+  igst_total: number;
+  total_tax: number;
+  grand_total: number;
+  tax_mode: TaxMode;
+  place_of_supply: string | null;
+  payment_terms_snapshot: string | null;
+  notes: string | null;
+  internal_notes: string | null;
+  created_at: string;
+  updated_at: string;
+  items?: OrderItemRecord[];
+  status_history?: OrderStatusHistoryRecord[];
+  quotation?: { quotation_number: string } | null;
+}
+
 export type QuotationStatus =
   | "Draft"
   | "Pending Approval"

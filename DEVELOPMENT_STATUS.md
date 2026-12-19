@@ -1,7 +1,7 @@
 # QuotePilot Development Status
 
 ## Current Phase
-Phase 5: Quotation Builder & PDF Generation (Verified with `0008` & `0009` — Ready for Commit & Phase 6)
+Phase 6: Order Management (Live DB, Conversion RPC, Security, RLS, PDF, Unit & Build Verified — Ready for Commit & Phase 7)
 
 ## Phase Checklist
 - [x] Environment inspection (Node.js, npm, Git, GitHub CLI)
@@ -11,19 +11,20 @@ Phase 5: Quotation Builder & PDF Generation (Verified with `0008` & `0009` — R
 - [x] Phase 3: Product Catalogue & Variants (DB/RLS/Storage/Unit/Build Verified; Browser UI Not Tested)
 - [x] Phase 4: Customer Management (Live DB/RLS/CodeGen/Unit/Build Verified)
 - [x] Phase 5: Quotation Builder & PDF Generation (All Live DB, Composite FKs, Deletion Triggers, RLS, Calculations, Snapshots, PDF & Build Verified)
-- [ ] Phase 6: Order Management
+- [x] Phase 6: Order Management (Live DB, Conversion RPC, Composite FKs, RLS, Status Workflow, PDF, Unit & Build Verified)
 - [ ] Phase 7: AI Enquiry Processing
 - [ ] Phase 8: Final Testing & Documentation
 
-## Phase 5 Final Verification Summary (Post-Migration 0009)
-- **Migration 0008 & 0009 Database Integrity:** PASS (`uq_*` composite unique keys, composite FKs, `chk_variant_requires_product`, and `clear_quotation_item_refs_on_product_delete` trigger verified)
-- **Direct Cross-Tenant Attack Tests (8/8 Blocked):** PASS (Cross-tenant customer, product, variant, quotation item, status history, counter RPC, mismatched product/variant, and variant-without-product all blocked)
-- **Deletion Regression:** PASS
-  - Customer with quotation (`ON DELETE RESTRICT`): PASS
-  - Variant deletion (`ON DELETE SET NULL (variant_id)`): PASS
-  - Product deletion with referenced variant (`0009` trigger): PASS (`product_id=NULL`, `variant_id=NULL`, `business_id` & `quotation_id` unchanged, snapshots preserved)
-  - Quotation deletion (`ON DELETE CASCADE`): PASS
-- **Phase 5 Functional Regression:** PASS (Create/edit/retrieve/delete draft, duplicate, status workflow, tier pricing, discounts, CGST+SGST & IGST, snapshot immutability, concurrent `QP-YYYY-XXXX` numbering, PDF generation with `INR ` formatting)
-- **Phase 5 Unit Tests (`test_phase5_unit.cjs`):** PASS
-- **ESLint, TypeScript & Production Build:** PASS (`npm run lint`, `npx tsc --noEmit`, `npm run build`)
+## Phase 6 Verification Summary
+- **Database Verification (`0010_order_management.sql`):** PASS (`business_order_counters`, `orders`, `order_items`, `order_status_history`, composite FKs, triggers, `convert_quotation_to_order` RPC, RLS & grants verified)
+- **Order Numbering:** PASS (4 concurrent inserts generated unique `ORD-YYYY-XXXX` numbers; independent sequence per business)
+- **Quotation-to-Order Conversion:** PASS (Draft/Sent rejected; Accepted converted with full snapshots & totals; concurrent conversion returned single order)
+- **Manual Order & Server-Side Validation:** PASS (Foreign customer/product rejected; server-side recalculation verified)
+- **Multi-Tenant Security & RLS:** PASS (Cross-tenant reads/updates/counters/RPCs/composite-FKs & `anon` access blocked)
+- **API Route Auth Guard (`/api/orders*`, `/api/quotations/*/convert-to-order`):** PASS (Unauthenticated requests return `401` / `/orders` redirects `307 -> /login`)
+- **Status Workflow & Editing Restrictions:** PASS (`pending -> confirmed -> processing -> dispatched -> delivered` with 5 history rows; invalid transitions and post-confirm/post-delivery edits rejected)
+- **Deletion & Referential Integrity:** PASS (Customer & Quotation `RESTRICT`; Order `DELETE` blocked; Product+Variant delete nulled refs while preserving snapshots)
+- **Financial Calculation & Order PDF:** PASS (Valid PDF, ASCII-safe `INR `, `internal_notes` excluded)
+- **Customer Order History & Search/Filter/Sort:** PASS
+- **Automated Checks (`test_phase6_unit.cjs`, `lint`, `tsc`, `build`):** PASS
 - **Browser Interactive QA:** NOT TESTED (Chrome remote debugging inactive)

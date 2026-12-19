@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
+  ShoppingCart,
 } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -21,6 +22,7 @@ import {
 } from "@/types/domain";
 import { formatInr, isQuotationExpired } from "@/lib/quotations/calculations";
 import { generateQuotationPdf } from "@/lib/quotations/pdf";
+import { ConvertQuotationModal } from "@/components/orders/ConvertQuotationModal";
 
 interface QuotationDetailModalProps {
   quotationId: string;
@@ -39,6 +41,7 @@ export function QuotationDetailModal({
   const [quotation, setQuotation] = useState<QuotationRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [convertOpen, setConvertOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -404,6 +407,17 @@ export function QuotationDetailModal({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {quotation.status === "accepted" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConvertOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700"
+                >
+                  <ShoppingCart className="h-3.5 w-3.5" />
+                  Create Order
+                </button>
+              )}
               <button
                 type="button"
                 disabled={busy}
@@ -425,6 +439,16 @@ export function QuotationDetailModal({
           </div>
         )}
       </div>
+      {convertOpen && quotation && (
+        <ConvertQuotationModal
+          quotation={quotation}
+          onClose={() => setConvertOpen(false)}
+          onConverted={() => {
+            onChanged();
+            onClose();
+          }}
+        />
+      )}
     </div>
   );
 }

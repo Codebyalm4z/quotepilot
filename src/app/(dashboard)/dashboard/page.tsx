@@ -17,7 +17,12 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TableSkeleton } from "@/components/ui/Skeleton";
 import { getAuthenticatedWorkspace } from "@/lib/auth/workspace";
 import { createClient } from "@/lib/supabase/server";
-import { QUOTATION_STATUS_LABELS, QuotationDbStatus } from "@/types/domain";
+import {
+  ORDER_STATUS_LABELS,
+  OrderDbStatus,
+  QUOTATION_STATUS_LABELS,
+  QuotationDbStatus,
+} from "@/types/domain";
 import { formatInr } from "@/lib/quotations/calculations";
 
 async function DashboardData() {
@@ -32,6 +37,7 @@ async function DashboardData() {
     { count: productsCount },
     { count: customersCount },
     { data: quotesData },
+    { data: ordersData },
   ] = await Promise.all([
     supabase
       .from("products")
@@ -43,7 +49,17 @@ async function DashboardData() {
       .eq("business_id", businessId),
     supabase
       .from("quotations")
-      .select("id, quotation_number, quotation_date, status, grand_total, customer_snapshot")
+      .select(
+        "id, quotation_number, quotation_date, status, grand_total, customer_snapshot"
+      )
+      .eq("business_id", businessId)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("orders")
+      .select(
+        "id, order_number, order_date, status, grand_total, customer_snapshot"
+      )
       .eq("business_id", businessId)
       .order("created_at", { ascending: false })
       .limit(100),
@@ -55,11 +71,21 @@ async function DashboardData() {
     (q) => q.status === "draft" || q.status === "sent"
   ).length;
   const acceptedQuotes = quotes.filter((q) => q.status === "accepted").length;
-  const totalValue = quotes.reduce(
+  const totalQuoteValue = quotes.reduce(
     (sum, q) => sum + Number(q.grand_total || 0),
     0
   );
   const recentQuotes = quotes.slice(0, 5);
+
+  const orders = ordersData ?? [];
+  const totalOrders = orders.length;
+  const pendingOrders = orders.filter((o) => o.status === "pending").length;
+  const processingOrders = orders.filter((o) => o.status === "processing").length;
+  const deliveredOrders = orders.filter((o) => o.status === "delivered").length;
+  const totalOrderValue = orders
+    .filter((o) => o.status !== "cancelled")
+    .reduce((sum, o) => sum + Number(o.grand_total || 0), 0);
+  const recentOrders = orders.slice(0, 5);
 
   const metricCards = [
     { label: "Total Products", value: String(productsCount ?? 0), icon: Package },
@@ -67,8 +93,9 @@ async function DashboardData() {
     { label: "Total Quotations", value: String(totalQuotes), icon: FileText },
     { label: "Pending Quotations", value: String(pendingQuotes), icon: Clock },
     { label: "Accepted Quotations", value: String(acceptedQuotes), icon: CheckCircle2 },
-    { label: "Total Orders", value: "0", icon: ShoppingCart },
-    { label: "Quotation Value", value: formatInr(totalValue), icon: IndianRupee },
+    { label: "Quotation Value", value: formatInr(totalQuoteValue), icon: IndianRupee },
+    { label: "Total Orders", value: String(totalOrders), icon: ShoppingCart },
+    { label: "Order Value", value: formatInr(totalOrderValue), icon: IndianRupee },
   ];
 
   return (
@@ -97,82 +124,157 @@ async function DashboardData() {
         })}
       </section>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-900">
-            Recent Quotations
-          </h2>
-          <Link
-            href="/quotations"
-            className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
-          >
-            View all quotations
-          </Link>
+      <section className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs text-slate-500">Pending Orders</p>
+          <p className="mt-1 text-xl font-semibold text-slate-900">
+            {pendingOrders}
+          </p>
         </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs text-slate-500">Processing Orders</p>
+          <p className="mt-1 text-xl font-semibold text-slate-900">
+            {processingOrders}
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs text-slate-500">Delivered Orders</p>
+          <p className="mt-1 text-xl font-semibold text-slate-900">
+            {deliveredOrders}
+          </p>
+        </div>
+      </section>
 
-        {recentQuotes.length === 0 ? (
-          <EmptyState
-            icon={FileText}
-            title="No quotations created yet"
-            description="Create your first wholesale quotation using your product catalogue and customer directory."
-            action={
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <Link
-                  href="/products"
-                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Manage Products
-                </Link>
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Recent Quotations
+            </h2>
+            <Link
+              href="/quotations"
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+            >
+              View all quotations
+            </Link>
+          </div>
+
+          {recentQuotes.length === 0 ? (
+            <EmptyState
+              icon={FileText}
+              title="No quotations created yet"
+              description="Create your first wholesale quotation using your product catalogue and customer directory."
+              action={
                 <Link
                   href="/quotations"
                   className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-700"
                 >
                   Create Quotation
                 </Link>
-              </div>
-            }
-          />
-        ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Quotation #</th>
-                  <th className="px-4 py-3 font-medium">Customer</th>
-                  <th className="px-4 py-3 font-medium">Date</th>
-                  <th className="px-4 py-3 font-medium text-right">Total</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {recentQuotes.map((q) => (
-                  <tr key={q.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-mono font-semibold text-slate-900">
-                      {q.quotation_number}
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      {(q.customer_snapshot as { display_name?: string })
-                        ?.display_name ?? "Customer"}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">
-                      {q.quotation_date}
-                    </td>
-                    <td className="px-4 py-3 text-right font-semibold text-slate-900">
-                      {formatInr(Number(q.grand_total))}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge
-                        status={
-                          QUOTATION_STATUS_LABELS[q.status as QuotationDbStatus]
-                        }
-                      />
-                    </td>
+              }
+            />
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Quotation #</th>
+                    <th className="px-4 py-3 font-medium">Customer</th>
+                    <th className="px-4 py-3 font-medium text-right">Total</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {recentQuotes.map((q) => (
+                    <tr key={q.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3 font-mono font-semibold text-slate-900">
+                        {q.quotation_number}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {(q.customer_snapshot as { display_name?: string })
+                          ?.display_name ?? "Customer"}
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                        {formatInr(Number(q.grand_total))}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge
+                          status={
+                            QUOTATION_STATUS_LABELS[q.status as QuotationDbStatus]
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Recent Orders
+            </h2>
+            <Link
+              href="/orders"
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+            >
+              View all orders
+            </Link>
           </div>
-        )}
+
+          {recentOrders.length === 0 ? (
+            <EmptyState
+              icon={ShoppingCart}
+              title="No orders created yet"
+              description="Convert an accepted quotation into an order or create a manual order."
+              action={
+                <Link
+                  href="/orders"
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Open Orders
+                </Link>
+              }
+            />
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Order #</th>
+                    <th className="px-4 py-3 font-medium">Customer</th>
+                    <th className="px-4 py-3 font-medium text-right">Total</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {recentOrders.map((o) => (
+                    <tr key={o.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3 font-mono font-semibold text-slate-900">
+                        {o.order_number}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {(o.customer_snapshot as { display_name?: string })
+                          ?.display_name ?? "Customer"}
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                        {formatInr(Number(o.grand_total))}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge
+                          status={ORDER_STATUS_LABELS[o.status as OrderDbStatus]}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </section>
     </>
   );
