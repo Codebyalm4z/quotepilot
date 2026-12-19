@@ -4,6 +4,14 @@ All notable changes to QuotePilot will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 8 - Final Testing, Security Audit, Documentation & Production Readiness
+- Completed full codebase, static secret, environment variable, migration (`0001`–`0011`), RLS, and API guard audit
+- Executed all unit test suites across Phases 3–7 (`PASS`)
+- Executed full live Supabase regression suites for Phases 3, 4, Migration 0008, 5, 6, and 7 (`PASS`, temporary test records cleaned up)
+- Verified 26/26 unauthenticated HTTP page and API route guards (`PASS`)
+- Rewrote `README.md` for public GitHub readiness (overview, supported industries, architecture, setup, migrations `0001`–`0011`, verification, security, Vercel deployment, cost considerations, and MVP limitations)
+- Updated `DEVELOPMENT_STATUS.md` with the complete Phase 8 audit report
+
 ### Phase 7 - AI Enquiry Processing
 - Added SQL migration `0011_ai_enquiry_processing.sql` with `enquiries` table, composite tenant FKs (`customer_id`, `quotation_id`), `submission_hash`, indexes, `updated_at` trigger, explicit grants, and strict RLS policies
 - Added server-side Google Gemini integration (`src/lib/ai/gemini.ts`) configurable via `GEMINI_API_KEY` and `GEMINI_MODEL`, with graceful HTTP 429/404/missing-key/timeout handling
