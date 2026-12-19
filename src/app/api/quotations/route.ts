@@ -48,14 +48,43 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let body: QuotationWriteInput;
+  let body: QuotationWriteInput & { enquiry_id?: string | null };
   try {
-    body = (await request.json()) as QuotationWriteInput;
+    body = (await request.json()) as QuotationWriteInput & {
+      enquiry_id?: string | null;
+    };
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
 
   const supabase = await createClient();
+
+  // Prevent duplicate quotation creation from an already-converted enquiry
+  if (body.enquiry_id) {
+    const { data: enquiry } = await supabase
+      .from("enquiries")
+      .select("id, processing_status, quotation_id")
+      .eq("id", body.enquiry_id)
+      .eq("business_id", workspace.business.id)
+      .maybeSingle();
+
+    if (!enquiry) {
+      return NextResponse.json(
+        { error: "Source enquiry not found in this business." },
+        { status: 400 }
+      );
+    }
+    if (enquiry.processing_status === "converted" && enquiry.quotation_id) {
+      return NextResponse.json(
+        {
+          error:
+            "This enquiry has already been converted into a quotation draft.",
+        },
+        { status: 409 }
+      );
+    }
+  }
+
   const res = await createQuotation(
     supabase,
     workspace.business,
@@ -68,6 +97,17 @@ export async function POST(request: Request) {
       { error: res.error ?? "Failed to create quotation." },
       { status: 400 }
     );
+  }
+
+  if (body.enquiry_id) {
+    await supabase
+      .from("enquiries")
+      .update({
+        quotation_id: res.data.id,
+        processing_status: "converted",
+      })
+      .eq("id", body.enquiry_id)
+      .eq("business_id", workspace.business.id);
   }
 
   return NextResponse.json(res.data, { status: 201 });

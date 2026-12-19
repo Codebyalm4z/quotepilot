@@ -1,7 +1,7 @@
 # QuotePilot Development Status
 
 ## Current Phase
-Phase 6: Order Management (Live DB, Conversion RPC, Security, RLS, PDF, Unit & Build Verified — Ready for Commit & Phase 7)
+Phase 7: AI Enquiry Processing (Live Gemini API, Supabase DB, RLS, Unit & Build Verified — Ready for Commit & Phase 8)
 
 ## Phase Checklist
 - [x] Environment inspection (Node.js, npm, Git, GitHub CLI)
@@ -12,19 +12,17 @@ Phase 6: Order Management (Live DB, Conversion RPC, Security, RLS, PDF, Unit & B
 - [x] Phase 4: Customer Management (Live DB/RLS/CodeGen/Unit/Build Verified)
 - [x] Phase 5: Quotation Builder & PDF Generation (All Live DB, Composite FKs, Deletion Triggers, RLS, Calculations, Snapshots, PDF & Build Verified)
 - [x] Phase 6: Order Management (Live DB, Conversion RPC, Composite FKs, RLS, Status Workflow, PDF, Unit & Build Verified)
-- [ ] Phase 7: AI Enquiry Processing
+- [x] Phase 7: AI Enquiry Processing (Live Gemini `gemini-3.5-flash-lite`, DB, Composite FKs, RLS, Matching, Unit & Build Verified)
 - [ ] Phase 8: Final Testing & Documentation
 
-## Phase 6 Verification Summary
-- **Database Verification (`0010_order_management.sql`):** PASS (`business_order_counters`, `orders`, `order_items`, `order_status_history`, composite FKs, triggers, `convert_quotation_to_order` RPC, RLS & grants verified)
-- **Order Numbering:** PASS (4 concurrent inserts generated unique `ORD-YYYY-XXXX` numbers; independent sequence per business)
-- **Quotation-to-Order Conversion:** PASS (Draft/Sent rejected; Accepted converted with full snapshots & totals; concurrent conversion returned single order)
-- **Manual Order & Server-Side Validation:** PASS (Foreign customer/product rejected; server-side recalculation verified)
-- **Multi-Tenant Security & RLS:** PASS (Cross-tenant reads/updates/counters/RPCs/composite-FKs & `anon` access blocked)
-- **API Route Auth Guard (`/api/orders*`, `/api/quotations/*/convert-to-order`):** PASS (Unauthenticated requests return `401` / `/orders` redirects `307 -> /login`)
-- **Status Workflow & Editing Restrictions:** PASS (`pending -> confirmed -> processing -> dispatched -> delivered` with 5 history rows; invalid transitions and post-confirm/post-delivery edits rejected)
-- **Deletion & Referential Integrity:** PASS (Customer & Quotation `RESTRICT`; Order `DELETE` blocked; Product+Variant delete nulled refs while preserving snapshots)
-- **Financial Calculation & Order PDF:** PASS (Valid PDF, ASCII-safe `INR `, `internal_notes` excluded)
-- **Customer Order History & Search/Filter/Sort:** PASS
-- **Automated Checks (`test_phase6_unit.cjs`, `lint`, `tsc`, `build`):** PASS
+## Phase 7 Verification Summary
+- **Live Gemini API Extraction:** PASS (`gemini-3.5-flash-lite` extracted `black shirts (qty=200, cat=Shirts)` and `kurtis (qty=100, cat=Kurtis)`, delivery `Mumbai`; default updated from deprecated `gemini-2.5-flash` after live HTTP 404 message)
+- **Migration 0011 (`enquiries` table & grants):** PASS
+- **End-to-End AI Extraction + DB Catalogue Matching:** PASS (Matched `Cotton Formal Shirt` with DB tier price `INR 420.00`; flagged missing `kurtis` match as `needs_information`)
+- **Duplicate Submission Protection:** PASS (Returned existing enquiry with HTTP `200`)
+- **Multi-Tenant RLS & Composite FK Security:** PASS (Cross-tenant read/update/delete, cross-tenant `customer_id` FK, and `anon` access blocked)
+- **Delete Non-Converted Enquiry:** PASS
+- **API Auth Guards (`/enquiries`, `/api/enquiries`):** Verified unauthenticated access blocked
+- **Unit Tests (`test_phase7_unit.cjs` + Phases 3, 5, 6):** PASS
+- **ESLint, TypeScript & Production Build:** PASS (`npm run lint`, `npx tsc --noEmit`, `npm run build`)
 - **Browser Interactive QA:** NOT TESTED (Chrome remote debugging inactive)

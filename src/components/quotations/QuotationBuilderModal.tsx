@@ -50,10 +50,23 @@ interface DraftLineItem {
   gst_rate: number;
 }
 
+export interface QuotationPrefillData {
+  enquiry_id?: string | null;
+  customer_id?: string | null;
+  place_of_supply?: string | null;
+  notes?: string | null;
+  items: Array<{
+    product_id: string;
+    variant_id: string | null;
+    quantity: number;
+  }>;
+}
+
 interface QuotationBuilderModalProps {
   business: BusinessRecord;
   settings: BusinessSettingsRecord | null;
   editingQuotation: QuotationRecord | null;
+  prefill?: QuotationPrefillData | null;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -62,6 +75,7 @@ export function QuotationBuilderModal({
   business,
   settings,
   editingQuotation,
+  prefill,
   onClose,
   onSaved,
 }: QuotationBuilderModalProps) {
@@ -174,6 +188,66 @@ export function QuotationBuilderModal({
           });
         }
         setLines(hydrated);
+      } else if (prefill && loadedProducts.length > 0) {
+        if (prefill.customer_id) {
+          const matchedCust = loadedCustomers.find(
+            (c) => c.id === prefill.customer_id
+          );
+          if (matchedCust) {
+            setSelectedCustomerId(matchedCust.id);
+            setCustomerDiscountPct(
+              String(matchedCust.customer_discount_percentage ?? 0)
+            );
+            const fallbackState =
+              prefill.place_of_supply ||
+              (matchedCust.shipping_same_as_billing
+                ? matchedCust.billing_state
+                : matchedCust.shipping_state) ||
+              "";
+            setPlaceOfSupply(fallbackState);
+            const gstCheck = determineGstMode(business.state, fallbackState);
+            if (gstCheck.mode) setTaxMode(gstCheck.mode);
+          }
+        } else if (prefill.place_of_supply) {
+          setPlaceOfSupply(prefill.place_of_supply);
+          const gstCheck = determineGstMode(
+            business.state,
+            prefill.place_of_supply
+          );
+          if (gstCheck.mode) setTaxMode(gstCheck.mode);
+        }
+
+        if (prefill.notes) {
+          setNotes(prefill.notes);
+        }
+
+        const prodMap = new Map(loadedProducts.map((p) => [p.id, p]));
+        const hydratedPrefill: DraftLineItem[] = [];
+        for (const item of prefill.items) {
+          const prod = prodMap.get(item.product_id);
+          if (!prod) continue;
+          const variant = (prod.variants ?? []).find(
+            (v) => v.id === item.variant_id
+          );
+          const resolvedPrice = resolveWholesaleUnitPrice({
+            basePrice: Number(prod.base_wholesale_price),
+            variantPrice: variant ? Number(variant.wholesale_price) : null,
+            tiers: (prod.pricing_tiers ?? []) as ProductPricingTierRecord[],
+            quantity: Math.max(1, item.quantity),
+            variantId: item.variant_id,
+          });
+          hydratedPrefill.push({
+            key: `prefill-${prod.id}-${Math.random().toString(36).slice(2, 6)}`,
+            product: prod,
+            variant_id: item.variant_id,
+            quantity: Math.max(1, item.quantity),
+            unit_price: resolvedPrice,
+            supplier_unit_price: resolvedPrice,
+            item_discount_percentage: 0,
+            gst_rate: Number(prod.gst_rate ?? settings?.default_gst_rate ?? 18),
+          });
+        }
+        setLines(hydratedPrefill);
       }
 
       setLoadingCatalogue(false);
@@ -181,7 +255,7 @@ export function QuotationBuilderModal({
     return () => {
       active = false;
     };
-  }, [business.id, editingQuotation]);
+  }, [business.id, business.state, editingQuotation, prefill, settings?.default_gst_rate]);
 
   const selectedCustomer = useMemo(
     () => customers.find((c) => c.id === selectedCustomerId) ?? null,
@@ -329,6 +403,7 @@ export function QuotationBuilderModal({
     setSaving(true);
     try {
       const payload = {
+        enquiry_id: !isEditing ? prefill?.enquiry_id ?? null : null,
         customer_id: selectedCustomer.id,
         quotation_date: quotationDate,
         valid_until: validUntil,
