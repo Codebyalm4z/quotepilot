@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getAuthenticatedWorkspace } from "@/lib/auth/workspace";
 import { OrdersClient } from "@/components/orders/OrdersClient";
+import { TableSkeleton } from "@/components/ui/Skeleton";
 
-export default async function OrdersPage() {
+async function OrdersContent() {
   const workspace = await getAuthenticatedWorkspace();
 
   if (!workspace) {
@@ -18,5 +20,13 @@ export default async function OrdersPage() {
       business={workspace.business}
       settings={workspace.settings}
     />
+  );
+}
+
+export default function OrdersPage() {
+  return (
+    <Suspense fallback={<TableSkeleton rows={5} />}>
+      <OrdersContent />
+    </Suspense>
   );
 }

@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { IndustryType } from "@/types/domain";
 
@@ -49,6 +50,7 @@ export interface WorkspaceContext {
 }
 
 export async function getAuthenticatedWorkspace(): Promise<WorkspaceContext | null> {
+  await io();
   const supabase = await createClient();
   const {
     data: { user },

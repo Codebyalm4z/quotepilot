@@ -14,6 +14,7 @@ import type {
 } from "@/types/domain";
 import type { BusinessRecord } from "@/lib/auth/workspace";
 import { resolveWholesaleUnitPrice } from "@/lib/products/pricing";
+import { buildItemSpecificationsSnapshot } from "@/lib/products/attributes";
 import {
   formatPaymentTerms,
   getCustomerDisplayName,
@@ -367,7 +368,10 @@ export async function createQuotation(
       sgst_amount: calc.sgst_amount,
       igst_amount: calc.igst_amount,
       total_amount: calc.total_amount,
-      specifications_snapshot: meta.product.attributes ?? {},
+      specifications_snapshot: buildItemSpecificationsSnapshot(
+        meta.product.attributes,
+        meta.variant
+      ),
     };
   });
 
@@ -523,7 +527,10 @@ export async function updateDraftQuotation(
       sgst_amount: calc.sgst_amount,
       igst_amount: calc.igst_amount,
       total_amount: calc.total_amount,
-      specifications_snapshot: meta.product.attributes ?? {},
+      specifications_snapshot: buildItemSpecificationsSnapshot(
+        meta.product.attributes,
+        meta.variant
+      ),
     };
   });
 

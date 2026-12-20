@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { getAuthenticatedWorkspace } from "@/lib/auth/workspace";
 import { SettingsForm } from "@/components/settings/SettingsForm";
+import { TableSkeleton } from "@/components/ui/Skeleton";
 
-export default async function SettingsPage() {
+async function SettingsContent() {
   const workspace = await getAuthenticatedWorkspace();
 
   if (!workspace) {
@@ -17,16 +19,24 @@ export default async function SettingsPage() {
   const canEdit = workspace.role === "owner" || workspace.role === "admin";
 
   return (
+    <SettingsForm
+      business={workspace.business}
+      settings={workspace.settings}
+      canEdit={canEdit}
+    />
+  );
+}
+
+export default function SettingsPage() {
+  return (
     <div className="space-y-6">
       <PageHeader
         title="Settings"
         description="Configure your business profile, GST rules, bank details, and quotation defaults."
       />
-      <SettingsForm
-        business={workspace.business}
-        settings={workspace.settings}
-        canEdit={canEdit}
-      />
+      <Suspense fallback={<TableSkeleton rows={4} />}>
+        <SettingsContent />
+      </Suspense>
     </div>
   );
 }

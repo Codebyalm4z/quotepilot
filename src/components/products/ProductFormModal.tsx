@@ -15,10 +15,12 @@ import {
 } from "@/types/domain";
 import { INDUSTRY_ATTRIBUTE_FIELDS } from "@/lib/products/attributes";
 import { validatePricingTiers } from "@/lib/products/pricing";
+import { generateVariantSku } from "@/lib/products/sku";
 
 interface VariantDraft {
   id?: string;
   sku: string;
+  skuManuallyEdited: boolean;
   variant_name: string;
   size: string;
   colour: string;
@@ -97,6 +99,7 @@ export function ProductFormModal({
     (product?.variants ?? []).map((v) => ({
       id: v.id,
       sku: v.sku,
+      skuManuallyEdited: true, // Preserve existing saved variant SKUs
       variant_name: v.variant_name,
       size: v.size ?? "",
       colour: v.colour ?? "",
@@ -119,6 +122,106 @@ export function ProductFormModal({
   const [images, setImages] = useState<ProductImageItem[]>(product?.images ?? []);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const handleParentSkuChange = (nextParentSku: string) => {
+    setSku(nextParentSku);
+    setVariants((prev) => {
+      const nextList = [...prev];
+      for (let i = 0; i < nextList.length; i++) {
+        if (!nextList[i].skuManuallyEdited) {
+          const otherSkus = nextList
+            .filter((_, idx) => idx !== i)
+            .map((item) => item.sku);
+          nextList[i] = {
+            ...nextList[i],
+            sku: generateVariantSku({
+              parentSku: nextParentSku,
+              size: nextList[i].size,
+              colour: nextList[i].colour,
+              design: nextList[i].design,
+              variantName: nextList[i].variant_name,
+              existingSkus: otherSkus,
+            }),
+          };
+        }
+      }
+      return nextList;
+    });
+  };
+
+  const handleVariantFieldChange = (
+    idx: number,
+    patch: Partial<VariantDraft>
+  ) => {
+    setVariants((prev) => {
+      const updated = { ...prev[idx], ...patch };
+      const shouldRegenSku =
+        !updated.skuManuallyEdited &&
+        ("size" in patch ||
+          "colour" in patch ||
+          "design" in patch ||
+          "variant_name" in patch);
+
+      if (shouldRegenSku) {
+        const otherSkus = prev
+          .filter((_, i) => i !== idx)
+          .map((item) => item.sku);
+        updated.sku = generateVariantSku({
+          parentSku: sku,
+          size: updated.size,
+          colour: updated.colour,
+          design: updated.design,
+          variantName: updated.variant_name,
+          existingSkus: otherSkus,
+        });
+      }
+
+      return prev.map((item, i) => (i === idx ? updated : item));
+    });
+  };
+
+  const handleAddVariant = () => {
+    setVariants((prev) => {
+      const generatedSku = generateVariantSku({
+        parentSku: sku,
+        existingSkus: prev.map((item) => item.sku),
+      });
+      return [
+        ...prev,
+        {
+          sku: generatedSku,
+          skuManuallyEdited: false,
+          variant_name: "",
+          size: "",
+          colour: "",
+          design: "",
+          wholesale_price: basePrice || "0",
+          stock_quantity: "0",
+          is_active: true,
+        },
+      ];
+    });
+  };
+
+  const handleAddTier = () => {
+    setTiers((prev) => {
+      const last = prev[prev.length - 1];
+      let nextMin = "10";
+      if (last) {
+        const lastMax = Number(last.max_qty);
+        const lastMin = Number(last.min_qty);
+        if (last.max_qty.trim() !== "" && Number.isFinite(lastMax) && lastMax >= 1) {
+          nextMin = String(lastMax + 1);
+        } else if (Number.isFinite(lastMin) && lastMin >= 1) {
+          nextMin = String(lastMin + 10);
+        }
+      }
+      return [
+        ...prev,
+        { min_qty: nextMin, max_qty: "", unit_price: basePrice || "0" },
+      ];
+    });
+  };
 
   const handleIndustryChange = (nextIndustry: IndustryType) => {
     setIndustry(nextIndustry);
@@ -249,23 +352,45 @@ export function ProductFormModal({
       return;
     }
 
+    const seenVariantSkus = new Set<string>();
     for (let i = 0; i < variants.length; i++) {
       const v = variants[i];
       if (!v.sku.trim() || !v.variant_name.trim()) {
         toast({
           title: "Invalid variant",
-          description: `Variant ${i + 1} requires both a variant name and SKU.`,
+          description: `Variant ${i + 1} requires both a Variant Name and Variant SKU.`,
           variant: "error",
         });
         return;
       }
+      const normalizedSku = v.sku.trim().toUpperCase();
+      if (seenVariantSkus.has(normalizedSku)) {
+        toast({
+          title: "Duplicate variant SKU",
+          description: `Variant SKU "${v.sku.trim()}" is used more than once on this product.`,
+          variant: "error",
+        });
+        return;
+      }
+      seenVariantSkus.add(normalizedSku);
       if (
         !Number.isFinite(Number(v.wholesale_price)) ||
         Number(v.wholesale_price) < 0
       ) {
         toast({
           title: "Invalid variant price",
-          description: `Variant ${i + 1} price must be 0 or greater.`,
+          description: `Variant ${i + 1}: Variant Price cannot be negative.`,
+          variant: "error",
+        });
+        return;
+      }
+      if (
+        !Number.isInteger(Number(v.stock_quantity)) ||
+        Number(v.stock_quantity) < 0
+      ) {
+        toast({
+          title: "Invalid variant stock",
+          description: `Variant ${i + 1}: Stock Quantity must be 0 or greater.`,
           variant: "error",
         });
         return;
@@ -475,8 +600,8 @@ export function ProductFormModal({
                   type="text"
                   required
                   value={sku}
-                  onChange={(e) => setSku(e.target.value)}
-                  placeholder="SHIRT-BLK-01"
+                  onChange={(e) => handleParentSkuChange(e.target.value)}
+                  placeholder="SHIRT-001"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                 />
               </div>
@@ -736,218 +861,336 @@ export function ProductFormModal({
 
           {/* Product Variants */}
           <section className="space-y-3 border-t border-slate-200 pt-5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Product Variants ({variants.length})
-              </h3>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                  Product Variants ({variants.length})
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Variant SKU is automatically generated from the product SKU and attributes, and can be manually edited.
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() =>
-                  setVariants((prev) => [
-                    ...prev,
-                    {
-                      sku: `${sku || "VAR"}-${prev.length + 1}`,
-                      variant_name: "",
-                      size: "",
-                      colour: "",
-                      design: "",
-                      wholesale_price: basePrice || "0",
-                      stock_quantity: "0",
-                      is_active: true,
-                    },
-                  ])
-                }
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                onClick={handleAddVariant}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add Variant</span>
               </button>
             </div>
 
-            {variants.map((v, idx) => (
-              <div
-                key={idx}
-                className="grid gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-7"
-              >
-                <input
-                  type="text"
-                  placeholder="Variant Name *"
-                  value={v.variant_name}
-                  onChange={(e) =>
-                    setVariants((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, variant_name: e.target.value } : item
-                      )
-                    )
-                  }
-                  className="sm:col-span-2 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="SKU *"
-                  value={v.sku}
-                  onChange={(e) =>
-                    setVariants((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, sku: e.target.value } : item
-                      )
-                    )
-                  }
-                  className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="Size"
-                  value={v.size}
-                  onChange={(e) =>
-                    setVariants((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, size: e.target.value } : item
-                      )
-                    )
-                  }
-                  className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="Colour"
-                  value={v.colour}
-                  onChange={(e) =>
-                    setVariants((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, colour: e.target.value } : item
-                      )
-                    )
-                  }
-                  className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  placeholder="Price"
-                  value={v.wholesale_price}
-                  onChange={(e) =>
-                    setVariants((prev) =>
-                      prev.map((item, i) =>
-                        i === idx
-                          ? { ...item, wholesale_price: e.target.value }
-                          : item
-                      )
-                    )
-                  }
-                  className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="Stock"
-                    value={v.stock_quantity}
-                    onChange={(e) =>
-                      setVariants((prev) =>
-                        prev.map((item, i) =>
-                          i === idx
-                            ? { ...item, stock_quantity: e.target.value }
-                            : item
-                        )
-                      )
-                    }
-                    className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setVariants((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                    className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                    aria-label="Remove variant"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+            {variants.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-4 py-3 text-xs text-slate-500">
+                No variants added yet. Click <span className="font-medium text-slate-700">Add Variant</span> to define size, colour, SKU, price, or stock variations.
               </div>
-            ))}
+            ) : (
+              <div className="space-y-3">
+                {variants.map((v, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                          Variant {idx + 1}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                            v.skuManuallyEdited
+                              ? "bg-slate-200 text-slate-700"
+                              : "bg-indigo-100 text-indigo-700"
+                          }`}
+                        >
+                          {v.skuManuallyEdited ? "Manual SKU" : "Auto SKU"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            v.id &&
+                            !window.confirm(
+                              `Remove variant "${v.variant_name || v.sku}"?`
+                            )
+                          ) {
+                            return;
+                          }
+                          setVariants((prev) => prev.filter((_, i) => i !== idx));
+                        }}
+                        className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors"
+                        aria-label={`Remove variant ${idx + 1}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+
+                    <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-12">
+                      <div className="lg:col-span-3">
+                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                          Variant Name <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. Black Shirt L"
+                          value={v.variant_name}
+                          onChange={(e) =>
+                            handleVariantFieldChange(idx, {
+                              variant_name: e.target.value,
+                            })
+                          }
+                          className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="lg:col-span-3">
+                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                          Variant SKU <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="SHIRT-001-L-BLK"
+                          value={v.sku}
+                          onChange={(e) =>
+                            handleVariantFieldChange(idx, {
+                              sku: e.target.value.toUpperCase(),
+                              skuManuallyEdited: true,
+                            })
+                          }
+                          className={`h-9 w-full rounded-lg border px-2.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none ${
+                            v.skuManuallyEdited
+                              ? "border-slate-300 bg-white"
+                              : "border-indigo-200 bg-indigo-50/40"
+                          }`}
+                        />
+                      </div>
+
+                      <div className="lg:col-span-1">
+                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                          Size
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="L"
+                          value={v.size}
+                          onChange={(e) =>
+                            handleVariantFieldChange(idx, {
+                              size: e.target.value,
+                            })
+                          }
+                          className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="lg:col-span-2">
+                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                          Colour
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Black"
+                          value={v.colour}
+                          onChange={(e) =>
+                            handleVariantFieldChange(idx, {
+                              colour: e.target.value,
+                            })
+                          }
+                          className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="lg:col-span-2">
+                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                          Variant Price (INR)
+                        </label>
+                        <div className="relative">
+                          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-slate-400">
+                            INR
+                          </span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="450"
+                            value={v.wholesale_price}
+                            onChange={(e) =>
+                              handleVariantFieldChange(idx, {
+                                wholesale_price: e.target.value,
+                              })
+                            }
+                            className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="lg:col-span-1">
+                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                          Stock Quantity
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          placeholder="150"
+                          value={v.stock_quantity}
+                          onChange={(e) =>
+                            handleVariantFieldChange(idx, {
+                              stock_quantity: e.target.value,
+                            })
+                          }
+                          className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* Quantity-based Pricing Tiers */}
           <section className="space-y-3 border-t border-slate-200 pt-5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Quantity-Based Wholesale Pricing Tiers ({tiers.length})
-              </h3>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                  Quantity-Based Wholesale Pricing Tiers ({tiers.length})
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Customers ordering within a quantity range automatically receive the corresponding wholesale unit price.
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() =>
-                  setTiers((prev) => [
-                    ...prev,
-                    { min_qty: "10", max_qty: "", unit_price: basePrice || "0" },
-                  ])
-                }
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                onClick={handleAddTier}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add Tier</span>
               </button>
             </div>
 
-            {tiers.map((tier, idx) => (
-              <div key={idx} className="grid gap-2.5 sm:grid-cols-4 items-center">
-                <input
-                  type="number"
-                  min="1"
-                  placeholder="Min Qty"
-                  value={tier.min_qty}
-                  onChange={(e) =>
-                    setTiers((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, min_qty: e.target.value } : item
-                      )
-                    )
-                  }
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
-                />
-                <input
-                  type="number"
-                  min="1"
-                  placeholder="Max Qty (blank = +)"
-                  value={tier.max_qty}
-                  onChange={(e) =>
-                    setTiers((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, max_qty: e.target.value } : item
-                      )
-                    )
-                  }
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
-                />
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  placeholder="Unit Price (INR)"
-                  value={tier.unit_price}
-                  onChange={(e) =>
-                    setTiers((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, unit_price: e.target.value } : item
-                      )
-                    )
-                  }
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTiers((prev) => prev.filter((_, i) => i !== idx))
-                  }
-                  className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Remove</span>
-                </button>
+            {tiers.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-4 py-3 text-xs text-slate-500">
+                No pricing tiers configured. Click <span className="font-medium text-slate-700">Add Tier</span> to offer volume discounts based on order quantity.
               </div>
-            ))}
+            ) : (
+              <div className="space-y-3">
+                {tiers.map((tier, idx) => {
+                  const isUnlimitedLast =
+                    idx === tiers.length - 1 && tier.max_qty.trim() === "";
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-lg border p-3.5 ${
+                        isUnlimitedLast
+                          ? "border-indigo-200 bg-indigo-50/30"
+                          : "border-slate-200 bg-slate-50/80"
+                      }`}
+                    >
+                      <div className="mb-2.5 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            Tier {idx + 1}
+                          </span>
+                          {isUnlimitedLast && (
+                            <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
+                              Unlimited final tier
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTiers((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors"
+                          aria-label={`Remove tier ${idx + 1}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+
+                      <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-slate-700">
+                            Minimum Quantity <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            placeholder="e.g. 10"
+                            value={tier.min_qty}
+                            onChange={(e) =>
+                              setTiers((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, min_qty: e.target.value } : item
+                                )
+                              )
+                            }
+                            className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-slate-700">
+                            Maximum Quantity
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            placeholder="Unlimited"
+                            value={tier.max_qty}
+                            onChange={(e) =>
+                              setTiers((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, max_qty: e.target.value } : item
+                                )
+                              )
+                            }
+                            className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                          />
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            Leave blank for unlimited quantity.
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-slate-700">
+                            Unit Price (INR) <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-slate-400">
+                              INR
+                            </span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              placeholder="450"
+                              value={tier.unit_price}
+                              onChange={(e) =>
+                                setTiers((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, unit_price: e.target.value }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {/* Product Images */}

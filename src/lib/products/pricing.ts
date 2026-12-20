@@ -44,17 +44,48 @@ export function resolveWholesaleUnitPrice(params: {
 }
 
 export function validatePricingTiers(tiers: PricingTierInput[]): string | null {
+  if (tiers.length === 0) return null;
+
   for (let i = 0; i < tiers.length; i++) {
     const t = tiers[i];
-    if (!Number.isFinite(t.min_qty) || t.min_qty < 1) {
-      return `Tier ${i + 1}: Minimum quantity must be at least 1.`;
+    if (!Number.isFinite(t.min_qty) || !Number.isInteger(t.min_qty) || t.min_qty < 1) {
+      return `Tier ${i + 1}: Minimum quantity must be a whole number greater than 0.`;
     }
-    if (t.max_qty !== null && (!Number.isFinite(t.max_qty) || t.max_qty < t.min_qty)) {
-      return `Tier ${i + 1}: Maximum quantity must be >= minimum quantity.`;
+    if (
+      t.max_qty !== null &&
+      (!Number.isFinite(t.max_qty) || !Number.isInteger(t.max_qty) || t.max_qty < t.min_qty)
+    ) {
+      return `Tier ${i + 1}: Maximum quantity must be greater than or equal to minimum quantity.`;
     }
     if (!Number.isFinite(t.unit_price) || t.unit_price < 0) {
-      return `Tier ${i + 1}: Unit price must be 0 or greater.`;
+      return `Tier ${i + 1}: Unit price cannot be negative.`;
     }
   }
+
+  // Group by scope (product-level vs variant-specific) so scopes don't falsely collide
+  const byScope = new Map<string, { tier: PricingTierInput; index: number }[]>();
+  tiers.forEach((tier, index) => {
+    const scopeKey = tier.variant_id ?? "__product__";
+    const list = byScope.get(scopeKey) ?? [];
+    list.push({ tier, index });
+    byScope.set(scopeKey, list);
+  });
+
+  for (const entries of byScope.values()) {
+    const sorted = [...entries].sort((a, b) => a.tier.min_qty - b.tier.min_qty);
+    for (let i = 0; i < sorted.length; i++) {
+      const curr = sorted[i];
+      if (curr.tier.max_qty === null && i < sorted.length - 1) {
+        return `Tier ${curr.index + 1}: Only the final pricing tier can have an unlimited (blank) maximum quantity.`;
+      }
+      if (i > 0) {
+        const prev = sorted[i - 1];
+        if (prev.tier.max_qty === null || curr.tier.min_qty <= prev.tier.max_qty) {
+          return `Tier ${curr.index + 1}: Quantity range (${curr.tier.min_qty}–${curr.tier.max_qty ?? "Unlimited"}) overlaps with Tier ${prev.index + 1} (${prev.tier.min_qty}–${prev.tier.max_qty ?? "Unlimited"}).`;
+        }
+      }
+    }
+  }
+
   return null;
 }

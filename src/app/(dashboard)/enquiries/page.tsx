@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getAuthenticatedWorkspace } from "@/lib/auth/workspace";
 import { EnquiriesClient } from "@/components/enquiries/EnquiriesClient";
+import { TableSkeleton } from "@/components/ui/Skeleton";
 
-export default async function EnquiriesPage() {
+async function EnquiriesContent() {
   const workspace = await getAuthenticatedWorkspace();
 
   if (!workspace) {
@@ -18,5 +20,13 @@ export default async function EnquiriesPage() {
       business={workspace.business}
       settings={workspace.settings}
     />
+  );
+}
+
+export default function EnquiriesPage() {
+  return (
+    <Suspense fallback={<TableSkeleton rows={5} />}>
+      <EnquiriesContent />
+    </Suspense>
   );
 }

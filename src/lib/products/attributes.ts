@@ -35,3 +35,52 @@ export const INDUSTRY_ATTRIBUTE_FIELDS: Record<
   ],
   general: [],
 };
+
+/**
+ * Merges parent product attributes with selected variant overrides for quotation/order snapshots.
+ * Parent attributes (e.g. material, grade, specs) are preserved unless overridden by the variant.
+ * Selected variant size, colour, and design always override the parent product defaults.
+ */
+export function buildItemSpecificationsSnapshot(
+  productAttributes?: Record<string, string> | null,
+  variant?: {
+    size?: string | null;
+    colour?: string | null;
+    design?: string | null;
+    attributes?: Record<string, string> | null;
+  } | null
+): Record<string, string> {
+  const merged: Record<string, string> = {};
+
+  if (productAttributes) {
+    for (const [key, value] of Object.entries(productAttributes)) {
+      if (value !== undefined && value !== null && String(value).trim() !== "") {
+        merged[key] = String(value).trim();
+      }
+    }
+  }
+
+  if (!variant) {
+    return merged;
+  }
+
+  if (variant.attributes) {
+    for (const [key, value] of Object.entries(variant.attributes)) {
+      if (value !== undefined && value !== null && String(value).trim() !== "") {
+        merged[key] = String(value).trim();
+      }
+    }
+  }
+
+  if (variant.size?.trim()) {
+    merged.size = variant.size.trim();
+  }
+  if (variant.colour?.trim()) {
+    merged.colour = variant.colour.trim();
+  }
+  if (variant.design?.trim()) {
+    merged.design = variant.design.trim();
+  }
+
+  return merged;
+}
