@@ -1,67 +1,76 @@
 # QuotePilot Development Status
 
-## Current Phase
-Phase 8: Final Testing, Security Audit, Documentation & Production Readiness (Audit Complete — Pending User Approval Before Commit/Push)
+## Current Status
+Pre-release MVP (`0.1.0` in `package.json`). Core Modules 1–8 are implemented and verified across database, RLS, unit, API guard, and build checks. Cloud deployment and SaaS subscription billing are **pending** and have not been configured.
 
-## Phase Checklist
-- [x] Environment inspection (Node.js, npm, Git, GitHub CLI)
-- [x] Initialize GitHub private repository (`quotepilot`) and initial commit
-- [x] Phase 1: Project Initialization & Application Shell
-- [x] Phase 2: Supabase & Authentication (Migrations, RLS, Auth, Onboarding, Settings, Live Integration Verified)
-- [x] Phase 3: Product Catalogue & Variants (DB/RLS/Storage/Unit/Build Verified; Browser UI Not Tested)
-- [x] Phase 4: Customer Management (Live DB/RLS/CodeGen/Unit/Build Verified)
-- [x] Phase 5: Quotation Builder & PDF Generation (All Live DB, Composite FKs, Deletion Triggers, RLS, Calculations, Snapshots, PDF & Build Verified)
-- [x] Phase 6: Order Management (Live DB, Conversion RPC, Composite FKs, RLS, Status Workflow, PDF, Unit & Build Verified)
-- [x] Phase 7: AI Enquiry Processing (Live Gemini `gemini-3.5-flash-lite`, DB, Composite FKs, RLS, Matching, Unit & Build Verified)
-- [x] Phase 8: Final Testing, Security Audit, Documentation & Production Readiness (Automated, Live Supabase & HTTP Guard Audits PASS; Interactive Browser QA NOT TESTED)
+## Development Phase Summary
 
-## Phase 8 Audit Summary
+| Phase | Scope | Status |
+| --- | --- | --- |
+| Phase 1 | Project Initialization & Application Shell | Complete |
+| Phase 2 | Supabase, Authentication, Onboarding, Settings & Multi-Tenant RLS (`0001`–`0004`) | Complete & live-verified |
+| Phase 3 | Multi-Industry Product Catalogue, Variants, Pricing Tiers, Storage & CSV (`0005`) | Complete & live-verified |
+| Phase 4 | Customer Management, Validation, Atomic Codes & Wholesale Terms (`0006`) | Complete & live-verified |
+| Phase 5 | Quotation Builder, GST Engine, Snapshots, Composite FKs & PDF (`0007`–`0009`) | Complete & live-verified |
+| Phase 6 | Order Management, Conversion RPC, Status Workflow & Order PDF (`0010`) | Complete & live-verified |
+| Phase 7 | AI Enquiry Processing (Gemini REST API, PII Redaction, Matching) (`0011`) | Complete & live-verified |
+| Phase 8 | Audit, Security Review, HTTP Guards & Documentation | Complete |
+| Post-Phase 8 | Next.js 16.5.3 `io()`/`<Suspense>` fix, variant snapshot fix, PDF redesign, Auto SKU & form UX upgrades, open-source repository documentation | Implemented locally (pending commit/push approval) |
 
-### 1. Code Inspection & Static Security
-- **Hardcoded Secrets / Credentials Scan (`src/`, `supabase/`):** PASS (zero hardcoded keys, JWTs, or `sb_secret_` strings)
-- **Service-Role Isolation:** PASS (`SUPABASE_SERVICE_ROLE_KEY` referenced only in `src/lib/supabase/admin.ts`, never imported in client or app code)
-- **Gemini API Key Isolation:** PASS (`GEMINI_API_KEY` referenced only in server-side `src/lib/ai/gemini.ts`; TSX matches are user-facing configuration messages)
-- **`.gitignore` Environment Protection:** PASS (`.env*` ignored at `.gitignore:34`)
-- **Migrations `0001`–`0011` Present & Intact:** PASS (all 11 versioned migrations present; none modified)
-- **Role Architecture Verification:** NOTE — Implemented roles in `public.business_memberships` are `owner`, `admin`, and `staff` (`check (role in ('owner', 'admin', 'staff'))`). No `manager`, `kitchen`, or `waiter` roles, and no staff invitation/management UI or dedicated `/analytics` page exist in the MVP.
+## What Is Implemented
 
-### 2. Automated Unit Tests
-- **Phase 3 (`test_phase3_logic.cjs`):** PASS (pricing tiers, CSV validation)
-- **Phase 4 (`test_phase4_unit.cjs`):** PASS (mobile, email, GSTIN/PAN/PIN, discount, payment terms, address copy, display name)
-- **Phase 5 (`test_phase5_unit.cjs`):** PASS (quantity pricing, rounding, CGST+SGST, IGST, multi-rate & 0% GST, state detection, quotation numbering, status transitions)
-- **Phase 6 (`test_phase6_unit.cjs`):** PASS (order numbering, status transitions, editing restrictions, priority/date validation, order calculations & GST)
-- **Phase 7 (`test_phase7_unit.cjs`):** PASS (privacy redaction, prompt injection escaping, strict JSON schema validation & hallucinated field stripping, duplicate submission hash, catalogue matching, tier pricing, MOQ warning, missing info detection, rate limiter)
+- Authentication (signup, login, logout, password recovery/reset) and protected routes via `src/proxy.ts`
+- Transactional workspace onboarding (`create_business_workspace`) and business settings (`owner`/`admin` editable, `staff` read-only)
+- Multi-tenant PostgreSQL schema across 11 ordered migrations (`0001`–`0011`) with RLS and composite `(business_id, ...)` foreign keys
+- Multi-industry product catalogue (`fashion`: Kurtis, Shirts, Shoes; `industrial`: Steel, Pipes, Valves, Fittings; `textile`; `electronics`; `general`)
+- Labeled Product Variants form with collision-safe automatic SKU generation, manual SKU override, and existing SKU preservation
+- Labeled Quantity-Based Wholesale Pricing Tiers form with strict overlap/integer/final-unlimited validation
+- Product image uploads (`product-images`) and business logos (`business-logos`)
+- CSV import template, validation, row-level error preview, and confirmation
+- Customer directory with `CUST-XXXX` atomic codes, GSTIN/PAN/PIN/mobile validation, billing/shipping addresses, wholesale discount, payment terms, activity timeline, and quotation/order history
+- Quotation Builder with `QP-YYYY-XXXX` atomic numbering, supplier-price tier resolution, integer-paise discounts/CGST+SGST/IGST math, status workflow, duplicate/edit-draft support, and variant-override `specifications_snapshot`
+- Redesigned corporate quotation PDF with multi-page table headers, `SKU` non-wrapping layout, hidden empty optional fields, deduplicated shipping address, highlighted `GRAND TOTAL`, Notes/Terms, Authorized Signatory, and `Page X of Y` footers
+- Order Management with transactional `convert_quotation_to_order` RPC, `ORD-YYYY-XXXX` numbering, manual order creation, status workflow, status-based editing restrictions, internal notes excluded from Order PDF, and snapshot-preserving delete triggers
+- AI Enquiry Processing via server-side Google Gemini API (`gemini-3.5-flash-lite` default), PII redaction, prompt-injection-hardened prompts, strict JSON schema validation, duplicate `submission_hash`, in-memory rate limiting, and deterministic catalogue matching
 
-### 3. Live Supabase Regression Verification
-Temporary test businesses and records were created and cleaned up after each suite.
-- **Phase 3 (`verify_phase3.mjs`):** PASS (7/7 — tables/bucket, 5 industries, Fashion `Sarees` rejected, variants CRUD, pricing tiers, JPG/PNG/WEBP storage + tenant isolation, multi-tenant RLS, cascade delete)
-- **Phase 4 (`verify_phase4.mjs`):** PASS (8/8 — tables/counters, CRUD, 5 concurrent `CUST-XXXX` codes + independent tenant sequence, DB constraints, address handling, customer activity, multi-tenant RLS, deletion safety)
-- **Migration 0008 (`verify_migration_0008.mjs`):** PASS (3/3 suites — 8/8 direct cross-tenant & composite FK attacks blocked, `RESTRICT`/`SET NULL`/`CASCADE` deletion rules, `anon` blocked)
-- **Phase 5 (`verify_phase5.mjs`):** PASS (10/10 — tables/grants, concurrent `QP-2026-0001`..`0004`, CRUD/pricing/GST `cgst=240.54, sgst=240.55, totalTax=481.09, grand=5581.09, igst=486`, cross-tenant refs rejected, snapshot immutability, status workflow + history, product-with-variant deletion via `0009` trigger, RLS, PDF `4987` bytes with ASCII-safe `INR `)
-- **Phase 6 (`verify_phase6.mjs`):** PASS (11/11 — tables/grants, concurrent `ORD-2026-0001`..`0004`, draft/sent conversion rejected, concurrent accepted conversion yielded single `ORD-2026-0005` matching `5581.09`, manual order validation, RLS & composite FKs, status workflow `pending->confirmed->processing->dispatched->delivered` + editing restrictions, customer/quotation `RESTRICT`, order `DELETE` blocked, product+variant deletion snapshot preservation, PDF `5237` bytes with `INR ` and `internal_notes` excluded, customer order history & search/filter/sort)
-- **Phase 7 (`verify_phase7.mjs`):** PASS (6/6 — live Gemini `gemini-3.5-flash-lite` extracted `black shirts (qty=200, cat=Shirts)` and `kurtis (qty=100, cat=Kurtis)`, delivery `Mumbai`; `0011` `enquiries` table/grants; E2E extraction + DB matching `Cotton Formal Shirt` with tier price `420`, `status=needs_information`; duplicate submission returned `200`; cross-tenant RLS + `customer_id` FK + `anon` blocked; delete non-converted enquiry)
+## What Is Not Yet Implemented
 
-### 4. Security & HTTP Auth Guard Verification
-- **Unauthenticated Route & API Guards (`test_phase8_guards.mjs`, 26/26):** PASS
-  - Public routes (`200`): `/`, `/login`, `/signup`, `/forgot-password`, `/reset-password`
-  - Protected pages (`307 -> /login?next=...`): `/dashboard`, `/products`, `/customers`, `/quotations`, `/orders`, `/enquiries`, `/settings`, `/onboarding`
-  - Protected API routes (`401`): `GET/POST /api/quotations`, `GET /api/quotations/:id`, `POST /api/quotations/:id/convert-to-order`, `GET/POST /api/orders`, `GET /api/orders/:id`, `PATCH /api/orders/:id/status`, `GET/POST /api/enquiries`, `GET/PATCH/DELETE /api/enquiries/:id`
-- **Storage Policy Trade-off:** DOCUMENTED — `product-images` and `business-logos` allow public `SELECT` for thumbnail rendering via public URLs; `INSERT` and `DELETE` remain tenant-isolated via `is_business_member` / `is_business_admin`.
-- **Action Required:** Rotate the Gemini API key previously shared in chat via Google AI Studio and update `.env.local` directly.
+- Live production deployment (for example, Vercel hosting and production Supabase environment)
+- SaaS subscription plans, usage metering, and billing
+- Team member invitation and staff management UI (roles `owner`, `admin`, and `staff` exist in SQL only)
+- Dedicated `/analytics` route (dashboard metrics live at `/dashboard`)
+- Online payment processing, WhatsApp Business API integration, and automated email sending
+- Shared distributed rate limiter for multi-instance AI enquiry deployments (currently in-memory per server process)
+- Committed automated test runner scripts (`package.json` contains `dev`, `build`, `start`, and `lint` only)
+- Wiring `buildItemSpecificationsSnapshot()` into manual order creation (`src/lib/orders/service.ts` still copies parent `product.attributes` directly)
+- Live GSTN GSTIN verification (current validation checks 15-character Indian syntax only)
+- Actual application screenshots inside `docs/screenshots/`
 
-### 5. Build, Lint & TypeScript Checks
-- **ESLint (`npm run lint`):** PASS (0 errors, 0 warnings)
-- **TypeScript (`npx tsc --noEmit`):** PASS (0 errors)
-- **Production Build (`npm run build`):** PASS (Next.js 16.5.3 Turbopack, 20/20 pages compiled & generated cleanly)
+## Verification Summary
 
-### 6. Browser QA & Responsive Layout Checks
-- **Interactive Chrome Browser QA:** NOT TESTED (Chrome remote debugging / `DevToolsActivePort` unavailable in environment)
-- **Responsive Viewport Visual Checks (375px, 390px, 768px, 1366px):** NOT TESTED
+### Verified Checks (Phase 8 Baseline)
+- **Static Secret & Credential Scan:** PASS (zero hardcoded keys, JWTs, or `sb_secret_` strings in `src/` or `supabase/`; `.env*` ignored by `.gitignore`)
+- **Service-Role & Gemini Key Isolation:** PASS (`SUPABASE_SERVICE_ROLE_KEY` isolated to unused `src/lib/supabase/admin.ts`; `GEMINI_API_KEY` isolated to server-side `src/lib/ai/gemini.ts`)
+- **Unit Suites (Phases 3–7):** PASS (pricing tiers, CSV validation, customer validation, GST/rounding/numbering/transitions, order rules, AI privacy/schema/matching/rate limiting)
+- **Live Supabase Regressions (Phases 3, 4, Migration 0008, 5, 6, 7):** PASS (multi-tenant RLS, composite FK attacks blocked, deletion rules, concurrent numbering & conversion, snapshot immutability, live Gemini `gemini-3.5-flash-lite` extraction)
+- **Unauthenticated HTTP & API Guards:** PASS (`26/26` — public routes `200`, protected pages `307 -> /login?next=...`, protected API routes `401`)
 
-### 7. Deployment Readiness & Cost Considerations
-- **Deployment Target:** Vercel-compatible Next.js App Router build (manual deployment required; not deployed automatically)
-- **Environment Variables Required:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or publishable key), `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`)
-- **Free-Tier Considerations:** Supabase free tier has auth SMTP rate limits, storage/bandwidth caps, and project pausing on inactivity; Gemini free tier has RPM/RPD quotas and data-use terms (do not send sensitive production customer data on free tier without reviewing Google AI terms)
+### Verified Checks (Post-Phase 8 Upgrades)
+- **Next.js 16.5.3 `io()` & `<Suspense>` Fixes:** PASS (`blocking-prerender-current-time` and `blocking-prerender-dynamic` resolved; all 8 authenticated routes compile as Partial Prerender `◐`)
+- **Variant Specification Snapshot & Automatic SKU Tests:** PASS (`size: M` parent overridden by `size: L` variant while keeping `material`/`design`; `SHIRT-001-M-BLK`, `SHIRT-001-L-BLK`, `SHIRT-001-XL-BLK`, `KURTI-025-L-RED`, collision suffix `-2`)
+- **Pricing Tier Validation & Resolution Tests:** PASS (`10..49 -> 450`, `50..99 -> 420`, `100..null -> 390`; overlapping, negative, non-integer, and non-final unlimited tiers rejected)
+- **Sample Quotation PDFs (Visually Inspected via Rendered Page Images):** PASS
+  - `Sample A`: 1 page (`Size: L`, `INR 25,200.00` taxable, `INR 630.00` CGST/SGST, `INR 26,460.00` grand total)
+  - `Sample B`: 1 page (mixed GST `0%`/`5%`/`12%`/`18%`, IGST, no `"Not provided"`, `SHIRT-001-XL-BLK` on one line)
+  - `Sample C`: 4 pages (28 items, repeated headers, `Page X of 4` running footers)
 
-## Overall Recommendation
-**DEMO READY** — All backend, database, RLS, financial calculation, PDF, AI enquiry, unit test, and HTTP auth guard checks passed. Caveat: interactive Chrome browser QA and responsive viewport visual checks remain `NOT TESTED` and should be performed manually before onboarding paying customers.
+## Known Testing Limitations
+
+- **Interactive Browser QA:** `NOT TESTED` — Chrome remote debugging was unavailable in this environment. Manual visual walkthroughs of authenticated pages (especially the upgraded Product Variants and Pricing Tiers forms and mobile layouts at 375px, 390px, 768px, and 1366px) are recommended before commercial onboarding.
+- **Storage Policy Trade-off:** `product-images` and `business-logos` allow public `SELECT` for thumbnail rendering via public URLs, while `INSERT` and `DELETE` remain tenant-isolated.
+- **Post-Phase 8 Live DB Run:** The Post-Phase 8 code changes (`attributes.ts`, `sku.ts`, `pricing.ts`, `pdf.ts`, `service.ts`, `ProductFormModal.tsx`, `workspace.ts`, dashboard `<Suspense>` wrappers) were verified via unit tests, PDF rendering, static checks, and dev server route checks; a fresh live Supabase UI save test via the updated `ProductFormModal` has not been executed in a browser.
+- **Key Rotation Reminder:** If any API key was previously shared outside `.env.local`, rotate it in Google AI Studio / Supabase Dashboard before any public demo.
+
+## Role Architecture Note
+
+The database enforces three workspace roles in `public.business_memberships`: `owner`, `admin`, and `staff`. No `manager`, `kitchen`, or `waiter` roles exist in this application.

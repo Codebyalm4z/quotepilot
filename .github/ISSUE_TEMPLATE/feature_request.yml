@@ -1,0 +1,39 @@
+name: Feature Request
+description: Propose a new capability or enhancement for QuotePilot.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Being Solved
+      description: Describe the wholesale workflow gap or pain point.
+      placeholder: What limitation or manual step are users experiencing?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how the feature should work.
+      placeholder: Outline the UI, API, or database behavior you envision.
+    validations:
+      required: true
+
+  - type: textarea
+    id: value
+    attributes:
+      label: Expected Business Value
+      description: Explain how this helps wholesalers, distributors, or suppliers.
+      placeholder: What time, accuracy, or operational benefit does this provide?
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Add any considerations around multi-tenancy, GST rules, industry scope, or mobile UX.
+    validations:
+      required: false
